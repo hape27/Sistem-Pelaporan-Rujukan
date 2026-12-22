@@ -112,6 +112,8 @@ function getSession_(token) {
 function requireSession_(token,allowForcedChange) { const p=getSession_(token); if(p.forceChange && !allowForcedChange) throw new Error('Akses dibatasi. Ganti kata sandi sementara terlebih dahulu.'); return p; }
 function getAppData(token) {
   const p=requireSession_(token,true), units=getUnits_();
+  // Akun yang masih memakai password sementara tidak boleh menerima isi data apa pun.
+  if(p.forceChange) return {profile:p,units:p.role==='KANWIL'?units:units.filter(u=>u.code===p.unitCode),records:[],serverTime:new Date().toISOString()};
   let rows=getSheet_(APP.SHEETS.DATA).getDataRange().getValues().slice(1).filter(r=>r[0]);
   if(p.role!=='KANWIL') rows=rows.filter(r=>String(r[2])===p.unitCode);
   rows.sort((a,b)=>new Date(b[1])-new Date(a[1]));
@@ -139,9 +141,12 @@ function saveReferral(token,payload,file) {
   if(file && file.data) {
     const bytes=Utilities.base64Decode(String(file.data).split(',').pop());
     if(bytes.length>10*1024*1024) throw new Error('Ukuran dokumen maksimal 10 MB.');
-    const mime=String(file.mimeType||'');
+    const mime=String(file.mimeType||'').toLowerCase();
     if(!['application/pdf','image/jpeg','image/png'].includes(mime)) throw new Error('Format dokumen harus PDF, JPG, atau PNG.');
-    fileName=String(file.name||'dokumen').replace(/[^a-zA-Z0-9._-]/g,'_');
+    fileName=String(file.name||'dokumen').replace(/[^a-zA-Z0-9._-]/g,'_').slice(0,120);
+    const ext=(fileName.split('.').pop()||'').toLowerCase();
+    const allowedExt={ 'application/pdf':['pdf'], 'image/jpeg':['jpg','jpeg'], 'image/png':['png'] };
+    if(!allowedExt[mime].includes(ext)) throw new Error('Ekstensi file tidak sesuai dengan jenis dokumen.');
     const folder=DriveApp.getFolderById(PropertiesService.getScriptProperties().getProperty('DOCUMENT_FOLDER_ID'));
     const unitFolder=getOrCreateFolder_(folder,unitCode);
     const blob=Utilities.newBlob(bytes,mime,fileName);
