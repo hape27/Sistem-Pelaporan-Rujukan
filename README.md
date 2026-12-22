@@ -31,7 +31,7 @@ Aplikasi web untuk pencatatan dan rekapitulasi rujukan kesehatan Warga Binaan Pe
 - Jangan memasukkan service_role key, password database, atau kredensial rahasia ke GitHub.
 - RLS memisahkan data berdasarkan unit_id untuk akun UPT; akun KANWIL dapat membaca rekap seluruh UPT.
 - Akun dibuat administrator; tidak ada pendaftaran mandiri.
-- File saat ini menyimpan tautan dokumen, belum mengunggah file ke Storage. Untuk dokumen pasien, gunakan bucket privat dan kebijakan akses khusus setelah ditetapkan.
+- Mendukung unggah PDF/JPG/PNG maksimal 10 MB ke bucket Supabase Storage privat. Akses file menggunakan signed URL singkat dan kebijakan RLS berdasarkan UPT.
 - Aplikasi belum boleh dipakai untuk data pasien/WBP sebenarnya sebelum backend diaktifkan, kebijakan akses diuji, hosting HTTPS tersedia, dan persetujuan tata kelola keamanan data instansi diperoleh.
 - Data kesehatan dan identitas WBP bersifat sangat sensitif. Batasi data yang dicatat pada kebutuhan pelaporan, jangan gunakan akun bersama, dan terapkan retensi serta audit sesuai kebijakan instansi.
 
