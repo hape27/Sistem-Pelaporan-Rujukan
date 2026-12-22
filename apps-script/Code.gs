@@ -134,9 +134,15 @@ function saveReferral(token,payload,file) {
   if(!getUnits_().some(u=>u.code===unitCode)) throw new Error('UPT tidak valid.');
   const required=['referral_date','patient_name','diagnosis','referral_type','care_type','hospital_name'];
   required.forEach(k=>{if(!String(payload[k]||'').trim()) throw new Error('Kolom wajib belum lengkap: '+k);});
-  if(!/^2027-\d{2}-\d{2}$/.test(String(payload.referral_date))) throw new Error('Tanggal harus berada pada tahun 2027.');
+  if(!isValidReferralDate_(payload.referral_date)) throw new Error('Tanggal rujukan tidak valid atau bukan tahun 2027.');
   if(!['DARURAT','TERENCANA'].includes(payload.referral_type)) throw new Error('Jenis rujukan tidak valid.');
   if(!['RAWAT JALAN','RAWAT INAP'].includes(payload.care_type)) throw new Error('Jenis perawatan tidak valid.');
+  if(payload.gender && !['L','P'].includes(payload.gender)) throw new Error('Jenis kelamin tidak valid.');
+  if(payload.legal_status && !['NARAPIDANA','TAHANAN','ANAK BINAAN'].includes(payload.legal_status)) throw new Error('Status hukum tidak valid.');
+  if(payload.referral_area && !['DALAM KOTA','LUAR KOTA','ANTAR PROVINSI'].includes(payload.referral_area)) throw new Error('Wilayah rujukan tidak valid.');
+  if(payload.age!=='' && payload.age!==null && payload.age!==undefined && (!/^\d{1,3}$/.test(String(payload.age)) || Number(payload.age)>120)) throw new Error('Usia harus berupa angka 0 sampai 120.');
+  const limits={patient_name:160,register_number:60,case_description:300,diagnosis:500,hospital_name:180,letter_number:100,notes:2000};
+  Object.keys(limits).forEach(k=>{if(String(payload[k]||'').length>limits[k]) throw new Error('Kolom '+k+' terlalu panjang.');});
   let fileId='',fileName='';
   if(file && file.data) {
     const bytes=Utilities.base64Decode(String(file.data).split(',').pop());
@@ -156,6 +162,13 @@ function saveReferral(token,payload,file) {
   getSheet_(APP.SHEETS.DATA).appendRow([id,payload.referral_date,unitCode,String(payload.patient_name).trim(),payload.register_number||'',payload.case_description||'',payload.gender||'',payload.age||'',payload.legal_status||'',String(payload.diagnosis).trim(),payload.referral_area||'',payload.referral_type,payload.care_type,payload.hospital_name,payload.letter_number||'',payload.notes||'',fileId,fileName,p.username,now]);
   log_(p.username,'TAMBAH RUJUKAN',id,unitCode+' | '+payload.patient_name);
   return {ok:true,id};
+}
+function isValidReferralDate_(value) {
+  const s=String(value||''),m=s.match(/^(2027)-(\d{2})-(\d{2})$/);
+  if(!m) return false;
+  const y=Number(m[1]),month=Number(m[2]),day=Number(m[3]);
+  const d=new Date(Date.UTC(y,month-1,day));
+  return d.getUTCFullYear()===y && d.getUTCMonth()===month-1 && d.getUTCDate()===day;
 }
 function getOrCreateFolder_(parent,name) { const it=parent.getFoldersByName(name); return it.hasNext()?it.next():parent.createFolder(name); }
 function deleteReferral(token,id) {
