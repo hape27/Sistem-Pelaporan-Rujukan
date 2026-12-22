@@ -10,7 +10,7 @@
 <aside class="side"><div class="brand"><b>KANWIL DITJENPAS BANTEN</b><small>SISTEM PELAPORAN RUJUKAN<br>TAHUN 2027</small></div><nav class="nav">
 <button class="active" data-page="dashboard">▦ Dashboard</button><button data-page="input">＋ Input Laporan</button><button data-page="data">▤ Data Rujukan</button><button data-page="upt">▥ Rekapitulasi UPT</button><button data-page="bulan">▦ Rekap Bulanan</button><button data-page="dokumen">▧ Kelengkapan Dokumen</button><button data-page="pengaturan">⚙ Pengaturan</button>
 </nav></aside>
-<div class="main"><header><h1>Rekapitulasi Laporan Rujukan Pasien WBP</h1><p>Kantor Wilayah Direktorat Jenderal Pemasyarakatan Banten · Periode 2027</p></header>
+<div class="main"><header style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h1>Rekapitulasi Laporan Rujukan Pasien WBP</h1><p>Kantor Wilayah Direktorat Jenderal Pemasyarakatan Banten · Periode 2027</p></div><button onclick="logout()" style="background:#ffffff;color:#123454">Keluar</button></header>
 <main>
 <section id="dashboard" class="page active"><div class="heading"><h2>Dashboard</h2><p>Ringkasan data laporan rujukan yang tersimpan pada perangkat ini.</p></div><div class="cards" id="metrics"></div><div class="card"><b>Rekapitulasi berdasarkan status perawatan</b><div class="muted">RAWAT JALAN dan RAWAT INAP dihitung secara terpisah.</div><div id="careSummary" class="cards"></div></div></section>
 <section id="input" class="page"><div class="heading"><h2>Input Laporan Rujukan</h2><p>Satu pasien untuk satu catatan laporan.</p></div><div class="card"><form id="entryForm"><div class="row">
@@ -23,15 +23,17 @@
 <section id="pengaturan" class="page"><div class="heading"><h2>Pengaturan & Informasi</h2></div><div class="card"><div class="notice"><b>Catatan penting:</b> Versi ini adalah pratinjau lokal. Data tersimpan di browser/perangkat yang digunakan dan belum dibagikan antar-UPT. Login, pembatasan akses UPT, dan sinkronisasi pusat belum diaktifkan.</div><p>Jangan memasukkan data pasien/WBP yang sebenarnya sebelum autentikasi dan penyimpanan terpusat yang aman diterapkan.</p><button id="clear" style="background:#a12b2b">Hapus seluruh data lokal</button></div></section>
 </main></div></div>
 <script>
+if(sessionStorage.getItem("rujukanDemoLogin")!=="aktif"){location.replace("login.html");}
 const UPTS=["LAPAS KELAS I TANGERANG","LAPAS KELAS II A CILEGON","LAPAS KELAS II A SERANG","LAPAS KELAS II A TANGERANG","LAPAS KELAS III RANGKASBITUNG","LAPAS PEMUDA KELAS II A TANGERANG","LAPAS PEREMPUAN KELAS II A TANGERANG","LAPAS TERBUKA KELAS II B CIANGIR","LPKA KELAS I TANGERANG","RUTAN KELAS I TANGERANG","RUTAN KELAS II B PANDEGLANG","RUTAN KELAS II B SERANG"];
 const MONTHS=["JAN","FEB","MAR","APR","MEI","JUN","JUL","AGT","SEP","OKT","NOV","DES"];
 let records=JSON.parse(localStorage.getItem("rujukanWbpBanten2027")||"[]");
 const $=id=>document.getElementById(id), esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 UPTS.forEach(u=>{ $("upt").add(new Option(u,u)); $("filterUpt").add(new Option(u,u));});MONTHS.forEach(m=>$("filterMonth").add(new Option(m,m)));
 function save(){localStorage.setItem("rujukanWbpBanten2027",JSON.stringify(records));render()}
+function logout(){sessionStorage.removeItem("rujukanDemoLogin");location.href="login.html"}
 function show(id){document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));$(id==="upt"?"uptPage":id).classList.add("active");document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===id));}
 document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>show(b.dataset.page));
-$("entryForm").onsubmit=e=>{e.preventDefault();const r={};["upt","month","nama","register","perkara","jk","usia","hukum","diagnosa","tanggal","wilayah","jenis","rs","surat","link","rawat","ket"].forEach(k=>r[k]=$ (k).value);r.id=crypto.randomUUID();records.push(r);save();e.target.reset();alert("Laporan berhasil disimpan pada perangkat ini.")};
+$("entryForm").onsubmit=e=>{e.preventDefault();const r={};["upt","month","nama","register","perkara","jk","usia","hukum","diagnosa","tanggal","wilayah","jenis","rs","surat","link","rawat","ket"].forEach(k=>r[k]=$ (k).value);r.id=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2));records.push(r);save();e.target.reset();alert("Laporan berhasil disimpan pada perangkat ini.")};
 function sum(a){return a.length}
 function render(){const f=records.filter(r=>(!$("filterUpt").value||r.upt===$("filterUpt").value)&&(!$("filterMonth").value||r.month===$("filterMonth").value)&&(!$("filterCare").value||r.rawat===$("filterCare").value)&&(! $("search").value||[r.nama,r.register,r.rs].join(" ").toLowerCase().includes($("search").value.toLowerCase())));
 $("count").textContent=f.length+" laporan ditampilkan";$("dataRows").innerHTML=f.map(r=>'<tr><td>'+esc(r.month)+'</td><td>'+esc(r.upt)+'</td><td>'+esc(r.nama)+'</td><td>'+esc(r.register)+'</td><td>'+esc(r.diagnosa)+'</td><td>'+esc(r.tanggal)+'</td><td>'+esc(r.jenis)+'</td><td>'+esc(r.rs)+'</td><td><span class="status">'+esc(r.rawat)+'</span></td><td><button class="btn secondary" onclick="del(\''+r.id+'\')">Hapus</button></td></tr>').join("")||'<tr><td colspan="10">Belum ada data.</td></tr>';
