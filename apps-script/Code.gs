@@ -92,6 +92,10 @@ function login(username,password) {
   if(u[6]!==true || hashPassword_(password,String(u[4]))!==String(u[5])) {
     cache.put(lockKey,String(Number(cache.get(lockKey)||0)+1),900); throw new Error('Akun atau kata sandi tidak sesuai.');
   }
+  const role=String(u[2]||'').toUpperCase(),unitCode=String(u[3]||'');
+  if(!['KANWIL','UPT'].includes(role) || (role==='UPT' && !getUnits_().some(unit=>unit.code===unitCode))) {
+    throw new Error('Konfigurasi akun tidak valid. Hubungi administrator Kanwil.');
+  }
   cache.remove(lockKey);
   const token=Utilities.getUuid()+Utilities.getUuid();
   const profile={username:String(u[0]),fullName:String(u[1]),role:String(u[2]),unitCode:String(u[3]||''),forceChange:u[7]===true};
