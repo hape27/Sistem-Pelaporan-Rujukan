@@ -46,8 +46,15 @@ function setupRujukanApp() {
   ensureSheet_(ss, APP.SHEETS.DATA, APP.DATA_HEADERS);
   ensureSheet_(ss, APP.SHEETS.LOG, ['Waktu','Username','Aktivitas','ID Data','Keterangan']);
   const unitSheet = ss.getSheetByName(APP.SHEETS.UNITS);
-  if (unitSheet.getLastRow() < 2) {
-    unitSheet.getRange(2,1,APP.UNIT_LIST.length,3).setValues(APP.UNIT_LIST.map(x=>[x[0],x[1],true]));
+  // Tambahkan kode UPT yang belum ada tanpa menghapus atau menimpa data yang sudah tersimpan.
+  const existingUnitCodes = new Set(unitSheet.getLastRow() >= 2
+    ? unitSheet.getRange(2,1,unitSheet.getLastRow()-1,1).getValues().flat().map(String)
+    : []);
+  const missingUnits = APP.UNIT_LIST
+    .filter(unit => !existingUnitCodes.has(unit[0]))
+    .map(unit => [unit[0],unit[1],true]);
+  if (missingUnits.length) {
+    unitSheet.getRange(unitSheet.getLastRow()+1,1,missingUnits.length,3).setValues(missingUnits);
   }
   [userSheet,unitSheet,ss.getSheetByName(APP.SHEETS.DATA),ss.getSheetByName(APP.SHEETS.LOG)].forEach(sh=>{
     sh.setFrozenRows(1); sh.getRange(1,1,1,sh.getLastColumn()).setFontWeight('bold').setBackground('#123653').setFontColor('#ffffff');
@@ -71,8 +78,47 @@ function setupRujukanApp() {
 }
 function ensureSheet_(ss,name,headers) {
   let sh=ss.getSheetByName(name); if(!sh) sh=ss.insertSheet(name);
-  if(sh.getLastRow()===0) sh.getRange(1,1,1,headers.length).setValues([headers]);
+  if(sh.getLastRow()===0) {
+    sh.getRange(1,1,1,headers.length).setValues([headers]);
+  } else {
+    const actual=sh.getRange(1,1,1,headers.length).getValues()[0].map(String);
+    const mismatch=headers.some((header,i)=>actual[i]!==header);
+    if(mismatch) throw new Error('Struktur kolom tab '+name+' tidak sesuai. Tidak ada data yang diubah; periksa baris judul sebelum menjalankan setup kembali.');
+  }
   return sh;
+}
+
+/** Pemeriksaan struktur awal. Jalankan dari editor Apps Script setelah setupRujukanApp(). */
+function validateRujukanApp() {
+  const ss=SpreadsheetApp.openById(APP.SPREADSHEET_ID);
+  const expected={
+    [APP.SHEETS.USERS]:['Username','Nama Lengkap','Peran','Kode UPT','Salt','Password Hash','Aktif','Wajib Ganti Password','Dibuat Pada'],
+    [APP.SHEETS.UNITS]:['Kode UPT','Nama UPT','Aktif'],
+    [APP.SHEETS.DATA]:APP.DATA_HEADERS,
+    [APP.SHEETS.LOG]:['Waktu','Username','Aktivitas','ID Data','Keterangan']
+  };
+  const checks=Object.keys(expected).map(name=>{
+    const sh=ss.getSheetByName(name);
+    if(!sh) return {sheet:name,status:'BELUM ADA'};
+    const headers=sh.getRange(1,1,1,expected[name].length).getValues()[0].map(String);
+    const valid=expected[name].every((h,i)=>headers[i]===h);
+    return {sheet:name,status:valid?'OK':'HEADER TIDAK SESUAI',rows:Math.max(0,sh.getLastRow()-1)};
+  });
+  const units=getUnits_();
+  const folderId=PropertiesService.getScriptProperties().getProperty('DOCUMENT_FOLDER_ID');
+  let folderStatus='BELUM DIBUAT';
+  if(folderId) {
+    try { DriveApp.getFolderById(folderId).getName(); folderStatus='OK'; }
+    catch(e) { folderStatus='FOLDER TIDAK DAPAT DIAKSES'; }
+  }
+  return {
+    spreadsheet:ss.getName(),
+    checks,
+    unitCount:units.length,
+    missingUnitCodes:APP.UNIT_LIST.filter(u=>!units.some(x=>x.code===u[0])).map(u=>u[0]),
+    documentFolder:folderStatus,
+    ready:checks.every(x=>x.status==='OK') && units.length===APP.UNIT_LIST.length && folderStatus==='OK'
+  };
 }
 function hashPassword_(password,salt) {
   let bytes=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,salt+'|'+password,Utilities.Charset.UTF_8);
