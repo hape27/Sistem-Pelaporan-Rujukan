@@ -109,9 +109,9 @@ function getSession_(token) {
   if(!raw) throw new Error('Sesi berakhir. Silakan masuk kembali.');
   return JSON.parse(raw);
 }
-function requireSession_(token) { return getSession_(token); }
+function requireSession_(token,allowForcedChange) { const p=getSession_(token); if(p.forceChange && !allowForcedChange) throw new Error('Akses dibatasi. Ganti kata sandi sementara terlebih dahulu.'); return p; }
 function getAppData(token) {
-  const p=requireSession_(token), units=getUnits_();
+  const p=requireSession_(token,true), units=getUnits_();
   let rows=getSheet_(APP.SHEETS.DATA).getDataRange().getValues().slice(1).filter(r=>r[0]);
   if(p.role!=='KANWIL') rows=rows.filter(r=>String(r[2])===p.unitCode);
   rows.sort((a,b)=>new Date(b[1])-new Date(a[1]));
@@ -171,7 +171,7 @@ function getDocument(token,id) {
   return {name:f.getName(),mimeType:blob.getContentType(),data:Utilities.base64Encode(blob.getBytes())};
 }
 function changePassword(token,currentPassword,newPassword) {
-  const p=requireSession_(token);
+  const p=requireSession_(token,true);
   if(String(newPassword||'').length<12) throw new Error('Kata sandi baru minimal 12 karakter.');
   const sh=getSheet_(APP.SHEETS.USERS),v=sh.getDataRange().getValues();
   for(let i=1;i<v.length;i++) if(String(v[i][0])===p.username) {
