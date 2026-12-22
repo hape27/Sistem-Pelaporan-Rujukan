@@ -109,3 +109,18 @@ grant select,insert,update,delete on public.profiles to authenticated;
 --         (SELECT id FROM public.units WHERE code='UPT-01'));
 -- Untuk akun Kanwil, gunakan role 'KANWIL' dan unit_id NULL.
 -- Jangan pernah mengaktifkan pendaftaran publik untuk aplikasi internal ini.
+
+-- Penyimpanan dokumen pendukung bersifat PRIVATE (bukan public bucket).
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
+values ('referral-documents','referral-documents',false,10485760,array['application/pdf','image/jpeg','image/png'])
+on conflict (id) do update set public=false,file_size_limit=10485760,allowed_mime_types=array['application/pdf','image/jpeg','image/png'];
+
+drop policy if exists "read referral files by unit" on storage.objects;
+create policy "read referral files by unit" on storage.objects for select to authenticated
+using (bucket_id='referral-documents' and (public.is_kanwil() or (storage.foldername(name))[1]=public.current_user_unit()::text));
+drop policy if exists "upload referral files by unit" on storage.objects;
+create policy "upload referral files by unit" on storage.objects for insert to authenticated
+with check (bucket_id='referral-documents' and (public.is_kanwil() or (storage.foldername(name))[1]=public.current_user_unit()::text));
+drop policy if exists "delete referral files by unit" on storage.objects;
+create policy "delete referral files by unit" on storage.objects for delete to authenticated
+using (bucket_id='referral-documents' and (public.is_kanwil() or (storage.foldername(name))[1]=public.current_user_unit()::text));
