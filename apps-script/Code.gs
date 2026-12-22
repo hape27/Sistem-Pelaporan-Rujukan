@@ -191,7 +191,7 @@ function createOperator(token,username,fullName,unitCode,password) {
   const sh=getSheet_(APP.SHEETS.USERS),v=sh.getDataRange().getValues();
   if(v.slice(1).some(r=>String(r[0]).toUpperCase()===username)) throw new Error('Username sudah digunakan.');
   const salt=Utilities.getUuid();
-  sh.appendRow([username,fullName,'UPT',unitCode,salt,hashPassword_(password,salt),true,false,new Date()]);
+  sh.appendRow([username,fullName,'UPT',unitCode,salt,hashPassword_(password,salt),true,true,new Date()]);
   log_(p.username,'BUAT AKUN UPT','',username+' - '+unitCode); return true;
 }
 function log_(username,action,id,detail) { getSheet_(APP.SHEETS.LOG).appendRow([new Date(),username,action,id,detail]); }
