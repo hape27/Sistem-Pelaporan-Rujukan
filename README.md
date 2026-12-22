@@ -1,39 +1,50 @@
 # Sistem Pelaporan Rujukan Pasien WBP — Kanwil Ditjenpas Banten
 
-Aplikasi web untuk pencatatan dan rekapitulasi rujukan kesehatan Warga Binaan Pemasyarakatan di 12 UPT wilayah Banten.
+Aplikasi pencatatan dan rekapitulasi rujukan kesehatan WBP pada 12 UPT wilayah Banten. Backend yang sedang disiapkan menggunakan Google Apps Script, Google Sheets, dan Google Drive milik pemilik akun Gmail.
 
-## Struktur aplikasi
-- `login.html` — halaman login terpisah (Supabase Auth).
-- `index.html` — dashboard dan modul pelaporan setelah login.
-- `styles.css` — desain responsif desktop dan ponsel.
-- `config.js` — konfigurasi URL dan public anon key Supabase.
-- `schema.sql` — struktur database, 12 UPT, dan Row Level Security (RLS).
+## Struktur repository
+- `apps-script/Code.gs` — backend: autentikasi aplikasi, pembatasan akses per UPT, pengelolaan laporan, audit aktivitas, dan dokumen Drive.
+- `apps-script/index.html` — dashboard dan modul aplikasi.
+- `apps-script/login.html` — halaman login.
+- `apps-script/styles.html` — tampilan responsif.
+- `apps-script/appsscript.json` — konfigurasi runtime dan izin layanan.
+- File pada root (`index.html`, `login.html`, `config.js`, `schema.sql`) merupakan versi Supabase sebelumnya; jangan digunakan untuk deployment Apps Script yang baru.
 
-## Fitur yang tersedia pada aplikasi
-- Dashboard ringkasan total laporan, rujukan darurat, rawat jalan, rawat inap, dan grafik bulanan.
-- Input laporan rujukan dengan identitas WBP, tanggal, diagnosa, rumah sakit, jenis rujukan, status perawatan, nomor surat, dan tautan dokumen.
-- Data rujukan, pencarian, filter, dan ekspor CSV.
-- Rekapitulasi per UPT dan per bulan.
-- Pemantauan kelengkapan dokumen.
-- Login terpisah dan profil pengguna KANWIL/UPT.
-- Pembatasan baca/tulis data melalui kebijakan RLS database.
+## Penyimpanan
+Aplikasi diarahkan ke spreadsheet yang sudah diberikan:
+`https://docs.google.com/spreadsheets/d/1jmNRz8x9UGqeBo94PFqn-qm6-W7s-5YQ/edit`
 
-## Aktivasi backend (wajib sebelum operasional)
-1. Buat project Supabase pada akun resmi yang dikelola instansi.
-2. Buka SQL Editor, lalu jalankan seluruh isi `schema.sql`.
-3. Pada Authentication > Providers, pastikan Email aktif. Nonaktifkan public sign-up.
-4. Buat akun petugas di Authentication > Users (Kanwil dan operator 12 UPT).
-5. Catat UUID setiap akun. Daftarkan profil pada tabel `profiles` menggunakan contoh SQL di bagian akhir `schema.sql`. Akun UPT harus diberi unit_id yang sesuai; akun Kanwil memakai role KANWIL dan unit_id NULL.
-6. Salin Project URL dan anon/public key (bukan service_role key) ke `config.js`.
-7. Publikasikan situs melalui hosting HTTPS. Uji akun Kanwil dan minimal dua akun UPT berbeda sebelum penggunaan.
+Saat fungsi setup dijalankan, aplikasi menambahkan tab khusus dengan awalan `APP_`:
+- `APP_Pengguna` — akun Kanwil dan operator UPT.
+- `APP_UPT` — daftar 12 UPT.
+- `APP_Rujukan` — data laporan rujukan.
+- `APP_LogAktivitas` — catatan login, input, hapus, dan perubahan kata sandi.
 
-## Keamanan dan batasan
-- Jangan memasukkan service_role key, password database, atau kredensial rahasia ke GitHub.
-- RLS memisahkan data berdasarkan unit_id untuk akun UPT; akun KANWIL dapat membaca rekap seluruh UPT.
-- Akun dibuat administrator; tidak ada pendaftaran mandiri.
-- Mendukung unggah PDF/JPG/PNG maksimal 10 MB ke bucket Supabase Storage privat. Akses file menggunakan signed URL singkat dan kebijakan RLS berdasarkan UPT.
-- Aplikasi belum boleh dipakai untuk data pasien/WBP sebenarnya sebelum backend diaktifkan, kebijakan akses diuji, hosting HTTPS tersedia, dan persetujuan tata kelola keamanan data instansi diperoleh.
-- Data kesehatan dan identitas WBP bersifat sangat sensitif. Batasi data yang dicatat pada kebutuhan pelaporan, jangan gunakan akun bersama, dan terapkan retensi serta audit sesuai kebijakan instansi.
+Tab lama pada spreadsheet tidak dihapus atau ditimpa. Data lama di tab lain belum otomatis diimpor ke tab aplikasi. Dokumen pendukung disimpan dalam folder Google Drive privat yang dibuat saat setup.
 
-## Catatan pengembangan
-Aplikasi ini tidak menyertakan akun contoh atau password bawaan. Login hanya berfungsi setelah konfigurasi Supabase dan profil pengguna selesai dibuat.
+## Cara aktivasi awal
+1. Buka spreadsheet yang sama menggunakan Gmail pemilik penyimpanan.
+2. Pilih **Ekstensi > Apps Script**. Ini membuat project Apps Script yang terikat pada spreadsheet tersebut.
+3. Pada editor Apps Script, tambahkan file script bernama `Code.gs`, lalu salin isi `apps-script/Code.gs` dari repository.
+4. Tambahkan file HTML bernama `index`, `login`, dan `styles`; salin masing-masing dari file dengan nama sama pada folder `apps-script` di repository. Pada Apps Script, nama file HTML ditulis tanpa akhiran `.html`.
+5. Simpan project. Dari dropdown fungsi, pilih `setupRujukanApp`, lalu tekan **Run**. Berikan izin Google Sheets dan Google Drive saat diminta.
+6. Buka **Execution log**. Simpan username dan password sementara KANWIL yang dicetak oleh fungsi setup. Jangan kirim password itu ke chat atau GitHub. Setelah login pertama, segera ganti dengan kata sandi pribadi minimal 12 karakter.
+7. Setelah setup berhasil, pilih **Deploy > New deployment > Web app**. Pilih **Execute as: Me**. Batasi akses web app pada pengguna yang memang akan memakai aplikasi sesuai opsi yang tersedia pada akun Google Anda. Jangan bagikan spreadsheet sebagai Editor kepada operator UPT.
+8. Salin URL deployment untuk membuka aplikasi.
+
+## Pengelolaan akun
+- Akun pertama adalah KANWIL. Setelah masuk, menu **Pengguna** digunakan untuk membuat akun operator per UPT.
+- Setiap operator menggunakan username dan kata sandi aplikasi, bukan akses langsung ke spreadsheet.
+- Kata sandi baru minimal 12 karakter dan pengguna baru diminta menggantinya pada login pertama.
+- Aplikasi memeriksa peran di sisi server: akun UPT hanya menerima data UPT-nya, akun KANWIL dapat melihat seluruh UPT.
+
+## Batasan dan keamanan
+- Script berjalan sebagai pemilik agar dapat menulis ke spreadsheet dan Drive. Karena itu, jangan mengubah kode pemeriksaan sesi dan peran, jangan membagikan akses Editor Apps Script, dan jangan membagikan spreadsheet kepada operator UPT.
+- Login aplikasi memakai username/kata sandi tersendiri. Karena web app dijalankan sebagai pemilik, aplikasi tidak mengandalkan pembacaan alamat Gmail pengunjung sebagai identitas.
+- Dokumen Drive dibuat privat; file hanya dapat diminta melalui fungsi server setelah pemeriksaan hak akses.
+- Google Apps Script memiliki kuota dan batas eksekusi yang berbeda menurut jenis akun dan dapat berubah. Aplikasi ini lebih sesuai untuk penggunaan internal berskala terbatas daripada sistem rekam medis berskala besar.
+- Data kesehatan dan identitas WBP sangat sensitif. Sebelum penggunaan nyata, minta persetujuan tata kelola/keamanan informasi instansi, batasi isian pada kebutuhan pelaporan, gunakan kata sandi unik, dan uji pembatasan akun UPT dengan data uji terlebih dahulu.
+- Setup ini tidak menghapus tab lama, tetapi juga belum memindahkan data lama ke tab `APP_Rujukan`.
+
+## Status
+Kode Apps Script sudah disimpan di repository. Aplikasi belum aktif sampai pemilik Gmail menjalankan setup, memberikan izin, membuat akun operator, dan melakukan deployment. URL web app hanya akan tersedia setelah deployment dilakukan oleh pemilik akun.
