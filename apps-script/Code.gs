@@ -209,8 +209,15 @@ function saveReferral(token,payload,file) {
     fileId=unitFolder.createFile(blob).getId();
   }
   const id=Utilities.getUuid(), now=new Date();
-  getSheet_(APP.SHEETS.DATA).appendRow([id,payload.referral_date,unitCode,String(payload.patient_name).trim(),payload.register_number||'',payload.case_description||'',payload.gender||'',payload.age||'',payload.legal_status||'',String(payload.diagnosis).trim(),payload.referral_area||'',payload.referral_type,payload.care_type,payload.hospital_name,payload.letter_number||'',payload.notes||'',fileId,fileName,p.username,now]);
-  log_(p.username,'TAMBAH RUJUKAN',id,unitCode+' | '+payload.patient_name);
+  // Kunci penulisan mencegah dua petugas menulis pada waktu bersamaan.
+  const lock=LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    getSheet_(APP.SHEETS.DATA).appendRow([id,payload.referral_date,unitCode,String(payload.patient_name).trim(),payload.register_number||'',payload.case_description||'',payload.gender||'',payload.age||'',payload.legal_status||'',String(payload.diagnosis).trim(),payload.referral_area||'',payload.referral_type,payload.care_type,payload.hospital_name,payload.letter_number||'',payload.notes||'',fileId,fileName,p.username,now]);
+    log_(p.username,'TAMBAH RUJUKAN',id,unitCode+' | '+payload.patient_name);
+  } finally {
+    lock.releaseLock();
+  }
   return {ok:true,id};
 }
 function isValidReferralDate_(value) {
@@ -256,11 +263,18 @@ function createOperator(token,username,fullName,unitCode,password) {
   if(!/^[A-Z0-9._-]{4,30}$/.test(username)) throw new Error('Username 4-30 karakter: huruf, angka, titik, garis bawah atau strip.');
   if(fullName.length<3 || password.length<12) throw new Error('Nama wajib diisi dan password minimal 12 karakter.');
   if(!getUnits_().some(u=>u.code===unitCode)) throw new Error('Kode UPT tidak valid.');
-  const sh=getSheet_(APP.SHEETS.USERS),v=sh.getDataRange().getValues();
-  if(v.slice(1).some(r=>String(r[0]).toUpperCase()===username)) throw new Error('Username sudah digunakan.');
-  const salt=Utilities.getUuid();
-  sh.appendRow([username,fullName,'UPT',unitCode,salt,hashPassword_(password,salt),true,true,new Date()]);
-  log_(p.username,'BUAT AKUN UPT','',username+' - '+unitCode); return true;
+  const lock=LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sh=getSheet_(APP.SHEETS.USERS),v=sh.getDataRange().getValues();
+    if(v.slice(1).some(r=>String(r[0]).toUpperCase()===username)) throw new Error('Username sudah digunakan.');
+    const salt=Utilities.getUuid();
+    sh.appendRow([username,fullName,'UPT',unitCode,salt,hashPassword_(password,salt),true,true,new Date()]);
+    log_(p.username,'BUAT AKUN UPT','',username+' - '+unitCode);
+  } finally {
+    lock.releaseLock();
+  }
+  return true;
 }
 function log_(username,action,id,detail) { getSheet_(APP.SHEETS.LOG).appendRow([new Date(),username,action,id,detail]); }
 function getSheet_(name) {
